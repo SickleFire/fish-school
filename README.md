@@ -2,6 +2,8 @@
 
 4,000 fish flocking on the GPU with [gl-compute](https://crates.io/crates/gl-compute). Needs OpenGL 4.3+.
 
+<img width="400" height="222" alt="fish" src="https://github.com/user-attachments/assets/360addb3-961d-4b50-a2aa-796ffbd077ad" />
+
     cargo run --release
 
 - Move the mouse over the window: it acts as an (invisible) shark.
