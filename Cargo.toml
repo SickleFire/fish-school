@@ -1,0 +1,16 @@
+[package]
+name = "fish-school"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+gl-compute = "0.1.1"
+bytemuck = { version = "1.21", features = ["derive"] }
+gl = "0.14"
+glutin = "0.32.3"
+glutin-winit = "0.5.0"
+raw-window-handle = "0.6.2"
+winit = "0.30.13"
+
+[profile.dev]
+opt-level = 1

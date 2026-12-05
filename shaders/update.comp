@@ -1,0 +1,68 @@
+#version 430 core
+layout(local_size_x = 64) in;
+struct Fish { vec2 pos; vec2 vel; };
+layout(std430, binding = 0) readonly buffer Src { Fish src[]; };
+layout(std430, binding = 1) writeonly buffer Dst { Fish dst[]; };
+layout(std430, binding = 2) readonly buffer Heads { int head[]; };
+layout(std430, binding = 3) readonly buffer Next { int next_fish[]; };
+uniform uint count;
+uniform ivec2 grid;
+uniform vec2 world;
+uniform float dt;
+uniform vec3 shark;   // xy = position, z = 1 when active
+
+const float VIEW = 0.08;       // must not exceed the grid cell size
+const float PERSONAL = 0.028;
+const float MIN_SPEED = 0.22;
+const float MAX_SPEED = 0.50;
+const float FEAR = 0.40;
+
+void main() {
+    uint i = gl_GlobalInvocationID.x;
+    if (i >= count) return;
+    vec2 p = src[i].pos, v = src[i].vel;
+
+    vec2 center = vec2(0), heading = vec2(0), apart = vec2(0);
+    int n = 0;
+    ivec2 c = clamp(ivec2((p + world) / (2.0 * world) * vec2(grid)), ivec2(0), grid - 1);
+    for (int y = max(c.y - 1, 0); y <= min(c.y + 1, grid.y - 1); y++)
+    for (int x = max(c.x - 1, 0); x <= min(c.x + 1, grid.x - 1); x++) {
+        int seen = 0;  // cap work in very dense cells
+        for (int j = head[y * grid.x + x]; j >= 0 && seen < 48; j = next_fish[j], seen++) {
+            if (j == int(i)) continue;
+            vec2 d = src[j].pos - p;
+            float r = length(d);
+            if (r > VIEW) continue;
+            // Fish can't see directly behind themselves.
+            if (dot(d, v) < -0.7 * r * length(v)) continue;
+            center += src[j].pos;
+            heading += src[j].vel;
+            n++;
+            if (r < PERSONAL && r > 1e-5) apart -= d / r * (1.0 - r / PERSONAL);
+        }
+    }
+
+    vec2 a = apart * 2.2;
+    if (n > 0) {
+        a += (center / float(n) - p) * 5.0;   // cohesion
+        a += (heading / float(n) - v) * 3.5;  // alignment
+    }
+
+    // Turn away from the walls before reaching them.
+    vec2 edge = world - 0.18;
+    a -= sign(p) * max(abs(p) - edge, vec2(0)) * 12.0;
+
+    float panic = 0.0;
+    vec2 away = p - shark.xy;
+    float s = length(away);
+    if (shark.z > 0.5 && s < FEAR && s > 1e-5) {
+        panic = 1.0 - s / FEAR;
+        a += away / s * panic * 6.0;
+    }
+
+    v += a * dt;
+    float speed = max(length(v), 1e-5);
+    v *= clamp(speed, MIN_SPEED, MAX_SPEED * (1.0 + panic)) / speed;
+    dst[i].pos = clamp(p + v * dt, -world, world);
+    dst[i].vel = v;
+}
